@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>AwezChess Bot</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #1f4037, #99f2c8);
+      text-align: center;
+    }
+
+    #welcomeScreen {
+      margin-top: 100px;
+      color: white;
+    }
+
+    #startBtn, #botBtn {
+      font-size: 20px;
+      padding: 12px 30px;
+      margin: 10px;
+      background: limegreen;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 0 10px black;
+    }
+
+    #startBtn:hover, #botBtn:hover {
+      background-color: green;
+    }
+
+    #board {
+      display: none;
+      grid-template-columns: repeat(8, 70px);
+      grid-template-rows: repeat(8, 70px);
+      margin: 20px auto;
+      border: 4px solid white;
+      box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    }
+
+    .square {
+      width: 70px;
+      height: 70px;
+      font-size: 38px;
+      line-height: 70px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+    }
+    .last-move {
+  background-color: #FFFF8F !important; /* Dark red highlight */
+}
+
+    .light { background-color: #f0d9b5; }
+    .dark { background-color: #b58863; }
+    .selected { outline: 3px solid cyan; }
+
+    .dot {
+      width: 15px;
+      height: 15px;
+      background-color: black;
+      border-radius: 50%;
+      position: absolute;
+      top: 27px;
+      left: 27px;
+    }
+
+    #checkmateMessage {
+      display: none;
+      position: fixed;
+      top: 30%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      color: black;
+      padding: 30px;
+      font-size: 36px;
+      border: 5px solid limegreen;
+      border-radius: 12px;
+      box-shadow: 0 0 30px black;
+      z-index: 999;
+    }
+
+    .confetti {
+      font-size: 40px;
+      animation: pop 1s ease-out infinite alternate;
+    }
+
+    @keyframes pop {
+      0% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(-20px); opacity: 0.2; }
+    }
+
+    #moveHistory {
+      max-height: 400px;
+      overflow-y: auto;
+      margin-top: 20px;
+      background: white;
+      padding: 10px;
+      border-radius: 10px;
+      width: 300px;
+      margin-left: auto;
+      margin-right: auto;
+      font-size: 18px;
+      box-shadow: 0 0 10px black;
+    }
+
+    #analysisPanel {
+      margin-top: 30px;
+      padding: 20px;
+      background: #fff;
+      border-radius: 12px;
+      width: 80%;
+      max-width: 700px;
+      margin-left: auto;
+      margin-right: auto;
+      box-shadow: 0 0 20px rgba(0,0,0,0.2);
+      text-align: left;
+    }
+
+    #analysisPanel h3 {
+      margin-top: 0;
+      color: #333;
+    }
+
+    #analysisPanel ul {
+      list-style-type: square;
+      padding-left: 20px;
+      color: #444;
+    }
+.time-controls {
+  margin-top: 20px;
+}
+
+.time-controls button {
+  font-size: 16px;
+  padding: 10px 18px;
+  margin: 5px;
+  background: #1f4037;
+  color: white;
+  border: 2px solid limegreen;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.time-controls button:hover {
+  background: limegreen;
+  color: black;
+}
+
+  </style>
+</head>
+<body>
+  <div id="welcomeScreen">
+  <h1>♟️ Play Chess with <strong>AwezChess Bot</strong></h1>
+  <button id="startBtn">Play with Friend</button>
+  <button id="botBtn">Play with Sarvesh (Bot)</button>
+
+  <div style="margin-top: 20px;">
+    <strong style="color: white;">Select Time Control:</strong><br><br>
+    <button onclick="setTimeControl(60)" style="padding: 8px 16px; margin: 5px;">Bullet (1 min)</button>
+    <button onclick="setTimeControl(180)" style="padding: 8px 16px; margin: 5px;">Blitz (3 min)</button>
+    <button onclick="setTimeControl(300)" style="padding: 8px 16px; margin: 5px;">Blitz (5 min)</button>
+    <button onclick="setTimeControl(600)" style="padding: 8px 16px; margin: 5px;">Rapid (10 min)</button>
+  </div>
+</div>
+
+<div id="timerBox" style="margin-top: 20px; font-size: 24px; color: white;">
+  ⏱️ White: <span id="whiteTime">10:00</span> | Black: <span id="blackTime">10:00</span>
+</div>
+
+  <div id="board"></div>
+
+  <div style="margin-top: 10px;">
+    <button onclick="resignGame()" style="padding: 10px 25px; font-size: 16px; background-color: crimson; color: white; border: none; border-radius: 8px; cursor: pointer; margin-right: 10px;">
+      Resign
+    </button>
+    <button onclick="offerDraw()" style="padding: 10px 25px; font-size: 16px; background-color: orange; color: white; border: none; border-radius: 8px; cursor: pointer;">
+      Offer Draw
+    </button>
+  </div>
+
+  <div id="checkmateMessage">
+    <div class="confetti">🎉 Checkmate! 🎉</div>
+    <div>Game Over.</div>
+    <div class="confetti">🎉 You Win! 🎉</div>
+    <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 25px; font-size: 18px; background-color: limegreen; color: white; border: none; border-radius: 8px; cursor: pointer;">Restart</button>
+  </div>
+
+  <div id="moveHistory">
+    <h3>♟ Move History</h3>
+    <ol id="moveList" style="text-align: left;"></ol>
+  </div>
+
+  <div id="analysisPanel">
+    <h3>📊 Mini Analysis</h3>
+    <ul id="analysisList"></ul>
+  </div>
+
+  <script>
+  let vsBot = false;
+  let moveHistory = [];
+  const moveList = document.getElementById("moveList");
+  const analysisList = document.getElementById("analysisList");
+  const checkmateMsg = document.getElementById("checkmateMessage"); // ✅ moved to top
+  const board = document.getElementById("board");
+
+  let lastMoveSquare = null;
+  let selected = null;
+  let isWhiteTurn = true;
+  let legalMoves = [];
+
+  let whiteTime = 600;
+  let blackTime = 600;
+  let timerInterval;
+  let selectedTimeControl = 600;
+
+  const PIECES = {
+    "r": "♜", "n": "♞", "b": "♝", "q": "♛", "k": "♚", "p": "♟",
+    "R": "♖", "N": "♘", "B": "♗", "Q": "♕", "K": "♔", "P": "♙",
+    ".": ""
+  };
+
+  let boardPos = [
+    "rnbqkbnr",
+    "pppppppp",
+    "........",
+    "........",
+    "........",
+    "........",
+    "PPPPPPPP",
+    "RNBQKBNR"
+  ];
+
+  document.getElementById("startBtn").onclick = () => {
+    vsBot = false;
+    startGame();
+  };
+
+  document.getElementById("botBtn").onclick = () => {
+    vsBot = true;
+    startGame();
+  };
+
+  function setTimeControl(seconds) {
+    selectedTimeControl = seconds;
+    whiteTime = seconds;
+    blackTime = seconds;
+    updateTimerDisplay();
+  }
+
+  function startTimer() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (isWhiteTurn) {
+        whiteTime--;
+        if (whiteTime <= 0) return handleTimeout("Black");
+      } else {
+        blackTime--;
+        if (blackTime <= 0) return handleTimeout("White");
+      }
+      updateTimerDisplay();
+    }, 1000);
+  }
+
+  function updateTimerDisplay() {
+    document.getElementById("whiteTime").textContent = formatTime(whiteTime);
+    document.getElementById("blackTime").textContent = formatTime(blackTime);
+  }
+
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+  }
+
+  function handleTimeout(winner) {
+    clearInterval(timerInterval);
+    checkmateMsg.style.display = "block";
+    checkmateMsg.innerHTML = `
+      <div class="confetti">⏱️ Timeout ⏱️</div>
+      <div>${winner} wins on time!</div>
+      <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 25px; font-size: 18px; background-color: limegreen; color: white; border: none; border-radius: 8px; cursor: pointer;">Restart</button>
+    `;
+  }
+
+  function startGame() {
+    document.getElementById("welcomeScreen").style.display = "none";
+    board.style.display = "grid";
+    whiteTime = selectedTimeControl;
+    blackTime = selectedTimeControl;
+    drawBoard();
+    updateTimerDisplay();
+    startTimer();
+  }
+
+  function drawBoard() {
+    board.innerHTML = "";
+    document.querySelectorAll('.last-move').forEach(sq => sq.classList.remove('last-move'));
+
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const square = document.createElement("div");
+        const color = (row + col) % 2 === 0 ? "light" : "dark";
+        square.className = `square ${color}`;
+        square.dataset.row = row;
+        square.dataset.col = col;
+
+        const piece = boardPos[row][col];
+        square.textContent = PIECES[piece];
+
+        if (lastMoveSquare && lastMoveSquare[0] === row && lastMoveSquare[1] === col) {
+          square.classList.add("last-move");
+        }
+
+        if (legalMoves.some(m => m[0] == row && m[1] == col)) {
+          const dot = document.createElement("div");
+          dot.classList.add("dot");
+          square.appendChild(dot);
+        }
+
+        square.addEventListener("click", () => handleClick(row, col));
+        board.appendChild(square);
+      }
+    }
+  }
+
+  function handleClick(row, col) {
+  const piece = boardPos[row][col];
+  const isWhitePiece = piece === piece.toUpperCase();
+
+  if (selected) {
+    const [fromRow, fromCol] = selected;
+    const movingPiece = boardPos[fromRow][fromCol];
+    const targetPiece = boardPos[row][col];
+    const isTargetWhite = targetPiece === targetPiece.toUpperCase();
+
+    const isLegalMove = legalMoves.some(m => m[0] === row && m[1] === col);
+    if (isLegalMove && (targetPiece === "." || isWhiteTurn !== isTargetWhite)) {
+      boardPos[row] = replaceAt(boardPos[row], col, movingPiece);
+      boardPos[fromRow] = replaceAt(boardPos[fromRow], fromCol, ".");
+
+      lastMoveSquare = [row, col];
+
+      // ✅ Add move to history and analysis
+      const file = ['a','b','c','d','e','f','g','h'];
+      const move = `${PIECES[movingPiece]} ${file[fromCol]}${8 - fromRow} → ${file[col]}${8 - row}${targetPiece !== "." ? " ×" + PIECES[targetPiece] : ""}`;
+      moveHistory.push(move);
+
+      const li = document.createElement("li");
+      li.textContent = move;
+      moveList.appendChild(li);
+
+      const analysisPoint = targetPiece !== "." ? `Good capture: ${PIECES[targetPiece]}` : `Standard move`;
+      const analysis = document.createElement("li");
+      analysis.textContent = analysisPoint;
+      analysisList.appendChild(analysis);
+
+      isWhiteTurn = !isWhiteTurn;
+      selected = null;
+      legalMoves = [];
+      drawBoard();
+
+      setTimeout(() => {
+        const enemyKing = !isWhiteTurn ? 'k' : 'K';
+        if (isKingInCheck(enemyKing)) {
+          if (isCheckmate(enemyKing)) {
+            clearInterval(timerInterval);
+            showCheckmateMessage();
+            return;
+          } else {
+            alert("Check!");
+          }
+        }
+
+        if (vsBot && !isWhiteTurn) makeBotMove();
+      }, 200);
+    } else {
+      selected = null;
+      legalMoves = [];
+      drawBoard();
+    }
+  } else if (piece !== "." && isWhitePiece === isWhiteTurn) {
+    selected = [row, col];
+    legalMoves = findLegalMoves(piece, row, col);
+    drawBoard();
+    const index = row * 8 + col;
+    document.querySelectorAll(".square")[index].classList.add("selected");
+  }
+}
+
+  function showCheckmateMessage() {
+    checkmateMsg.style.display = "block";
+    checkmateMsg.innerHTML = `
+      <div class="confetti">🎉 Checkmate! 🎉</div>
+      <div>Game Over.</div>
+      <div class="confetti">🎉 You Win! 🎉</div>
+      <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 25px; font-size: 18px; background-color: limegreen; color: white; border: none; border-radius: 8px; cursor: pointer;">Restart</button>
+    `;
+  }
+
+  function makeBotMove() {
+    let bestMove = null, bestScore = -Infinity;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const piece = boardPos[r][c];
+        if (piece !== "." && piece === piece.toLowerCase()) {
+          const moves = findLegalMoves(piece, r, c);
+          for (let [tr, tc] of moves) {
+            const target = boardPos[tr][tc];
+            const score = pieceValue(target) - Math.random();
+            if (score > bestScore) {
+              bestScore = score;
+              bestMove = { from: [r, c], to: [tr, tc], piece };
+            }
+          }
+        }
+      }
+    }
+    if (!bestMove) return;
+    const [fromR, fromC] = bestMove.from;
+    const [toR, toC] = bestMove.to;
+    boardPos[toR] = replaceAt(boardPos[toR], toC, bestMove.piece);
+    boardPos[fromR] = replaceAt(boardPos[fromR], fromC, ".");
+    isWhiteTurn = true;
+    drawBoard();
+
+    setTimeout(() => {
+      if (isKingInCheck("K")) {
+        if (isCheckmate("K")) {
+          showCheckmateMessage();
+        } else {
+          alert("Check!");
+        }
+      }
+    }, 800);
+  }
+
+  function pieceValue(piece) {
+    if (piece === ".") return 0;
+    switch (piece.toLowerCase()) {
+      case 'p': return 1;
+      case 'n':
+      case 'b': return 3;
+      case 'r': return 5;
+      case 'q': return 9;
+      case 'k': return 100;
+    }
+    return 0;
+  }
+
+  function replaceAt(str, index, replacement) {
+    return str.substring(0, index) + replacement + str.substring(index + 1);
+  }
+
+  function clearPath(fromR, fromC, toR, toC) {
+    const dx = Math.sign(toC - fromC);
+    const dy = Math.sign(toR - fromR);
+    let r = fromR + dy, c = fromC + dx;
+    while (r !== toR || c !== toC) {
+      if (boardPos[r][c] !== ".") return false;
+      r += dy; c += dx;
+    }
+    return true;
+  }
+
+  function findLegalMoves(piece, row, col) {
+    const moves = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const target = boardPos[r][c];
+        const isTargetWhite = target === target.toUpperCase();
+        if ((target === "." || isTargetWhite !== (piece === piece.toUpperCase())) && isLegal(piece, row, col, r, c)) {
+          const backup = boardPos.map(r => r.slice());
+          boardPos[r] = replaceAt(boardPos[r], c, piece);
+          boardPos[row] = replaceAt(boardPos[row], col, ".");
+          const king = piece === piece.toUpperCase() ? "K" : "k";
+          if (!isKingInCheck(king)) moves.push([r, c]);
+          boardPos = backup.map(r => r.slice());
+        }
+      }
+    }
+    return moves;
+  }
+
+  function isLegal(piece, fromR, fromC, toR, toC) {
+    const dx = toC - fromC, dy = toR - fromR;
+    const absDx = Math.abs(dx), absDy = Math.abs(dy);
+    const dir = piece === piece.toUpperCase() ? -1 : 1;
+    switch (piece.toLowerCase()) {
+      case "p":
+        if (dx === 0 && boardPos[toR][toC] === ".") {
+          if (dy === dir) return true;
+          if ((piece === "P" && fromR === 6 && dy === -2 && boardPos[5][fromC] === ".") ||
+              (piece === "p" && fromR === 1 && dy === 2 && boardPos[2][fromC] === ".")) return true;
+        }
+        if (absDx === 1 && dy === dir && boardPos[toR][toC] !== "." &&
+            (piece === piece.toUpperCase()) !== (boardPos[toR][toC] === boardPos[toR][toC].toUpperCase())) return true;
+        break;
+      case "r": return (dx === 0 || dy === 0) && clearPath(fromR, fromC, toR, toC);
+      case "n": return (absDx === 1 && absDy === 2) || (absDx === 2 && absDy === 1);
+      case "b": return absDx === absDy && clearPath(fromR, fromC, toR, toC);
+      case "q": return (dx === 0 || dy === 0 || absDx === absDy) && clearPath(fromR, fromC, toR, toC);
+      case "k": return absDx <= 1 && absDy <= 1;
+    }
+    return false;
+  }
+
+  function findKing(king) {
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (boardPos[r][c] === king) return [r, c];
+      }
+    }
+    return null;
+  }
+
+  function isKingInCheck(king) {
+    const [kr, kc] = findKing(king);
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const piece = boardPos[r][c];
+        if (piece !== "." && (piece === piece.toUpperCase()) !== (king === "K")) {
+          if (isLegal(piece, r, c, kr, kc)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function isCheckmate(king) {
+    if (!isKingInCheck(king)) return false;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const piece = boardPos[r][c];
+        if (piece !== "." && (piece === piece.toUpperCase()) === (king === "K")) {
+          if (findLegalMoves(piece, r, c).length > 0) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  function resignGame() {
+    clearInterval(timerInterval);
+    const winner = isWhiteTurn ? "Black" : "White";
+    checkmateMsg.style.display = "block";
+    checkmateMsg.innerHTML = `
+      <div class="confetti">🏳️ Resignation 🏳️</div>
+      <div>${winner} wins by resignation.</div>
+      <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 25px; font-size: 18px; background-color: limegreen; color: white; border: none; border-radius: 8px; cursor: pointer;">Restart</button>
+    `;
+  }
+
+  function offerDraw() {
+    if (confirm("Do both players agree to a draw?")) {
+      clearInterval(timerInterval);
+      board.style.display = "none";
+      checkmateMsg.style.display = "block";
+      checkmateMsg.innerHTML = `
+        <div class="confetti">🤝 Draw 🤝</div>
+        <div>The game is a draw by agreement.</div>
+        <button onclick="location.reload()" style="margin-top: 20px; padding: 10px 25px; font-size: 18px; background-color: limegreen; color: white; border: none; border-radius: 8px; cursor: pointer;">Restart</button>
+      `;
+    }
+  }
+</script>
+
+</body>
+</html>
